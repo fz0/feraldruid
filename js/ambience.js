@@ -1,14 +1,13 @@
 'use strict';
 
-// One quiet, evolving loop of wind, open fifths and distant night calls.
-// No audio context or audio data is created until the listener presses play.
 (() => {
   const button = document.getElementById('sound');
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) {
-    button.hidden = true;
-    return;
-  }
+  const trackUrl = 'audio/nocturne.mp3';
+  const embedded = document.getElementById('nocturne-audio');
+  const music = new Audio();
+  music.preload = 'none';
+  music.loop = true;
+  music.volume = .7;
 
   const waveform = button.querySelector('.wave');
   for (const height of [4, 8, 14, 9, 18, 24, 11, 16, 23, 12, 6, 10, 16, 8, 4]) {
@@ -19,77 +18,19 @@
     waveform.append(bar);
   }
 
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  let useBuffer = Boolean(embedded && AudioContext);
   let context;
-  let volume;
-  let enabled = false;
-  let callTimer;
-  let pauseTimer;
-  let purrUntil = 0;
-
-  function oscillator(hz, amplitude, output) {
-    const source = context.createOscillator();
-    source.frequency.value = hz;
-    const gain = context.createGain();
-    gain.gain.value = amplitude;
-    source.connect(gain).connect(output);
-    source.start();
-    return gain.gain;
-  }
-
-  function createForest() {
-    context = new Audio();
-    volume = context.createGain();
-    volume.gain.value = 0;
-    volume.connect(context.destination);
-
-    const buffer = context.createBuffer(2, context.sampleRate * 6, context.sampleRate);
-    for (let channel = 0; channel < 2; channel++) {
-      const samples = buffer.getChannelData(channel);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    }
-    const wind = context.createBufferSource();
-    wind.buffer = buffer;
-    wind.loop = true;
-    const breeze = context.createBiquadFilter();
-    breeze.type = 'lowpass';
-    breeze.frequency.value = 710;
-    const rumble = context.createBiquadFilter();
-    rumble.type = 'highpass';
-    rumble.frequency.value = 125;
-    const level = context.createGain();
-    level.gain.value = .14;
-    wind.connect(breeze).connect(rumble).connect(level).connect(volume);
-    oscillator(.057, 270, breeze.frequency);
-    wind.start();
-
-    for (const [hz, peak, speed] of [[146.83, .026, .043], [220, .018, .065], [329.63, .009, .082]]) {
-      const amplitude = oscillator(hz, peak, volume);
-      oscillator(speed, peak * .72, amplitude);
-    }
-  }
-
-  function nightCall() {
-    const now = context.currentTime;
-    const pitch = 1550 + Math.random() * 640;
-    const count = 1 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < count; i++) {
-      const start = now + i * .19;
-      const bird = context.createOscillator();
-      const level = context.createGain();
-      bird.frequency.setValueAtTime(pitch, start);
-      bird.frequency.exponentialRampToValueAtTime(pitch * .74, start + .16);
-      level.gain.setValueAtTime(0, start);
-      level.gain.linearRampToValueAtTime(.015, start + .025);
-      level.gain.exponentialRampToValueAtTime(.0001, start + .19);
-      bird.connect(level).connect(volume);
-      bird.start(start);
-      bird.stop(start + .2);
-    }
-    callTimer = setTimeout(nightCall, 7000 + Math.random() * 12000);
-  }
+  let decoding;
+  let loop;
+  let activePurr;
+  let requested = false;
+  let playbackId = 0;
 
   function purr() {
-    if (!enabled || context?.state !== 'running' || context.currentTime < purrUntil) return;
+    if (button.getAttribute('aria-pressed') !== 'true' || activePurr || !AudioContext || document.hidden) return;
+    if (!context) context = new AudioContext();
+    if (context.state === 'suspended') context.resume().catch(() => {});
     const now = context.currentTime;
     // A low, uneven pulse with enough upper harmonics to carry on small speakers.
     const throat = context.createOscillator();
@@ -100,51 +41,121 @@
     throat.frequency.linearRampToValueAtTime(23, now + 1.3);
     const breath = context.createGain();
     breath.gain.setValueCurveAtTime([0, .05, .075, .05, .023, .053, .04, .01, 0], now, 1.45);
-    throat.connect(breath).connect(volume);
+    throat.connect(breath).connect(context.destination);
+    activePurr = throat;
+    throat.onended = () => {
+      activePurr = null;
+      if (!useBuffer) context.suspend();
+    };
     throat.start(now);
-    purrUntil = now + 1.46;
-    throat.stop(purrUntil);
+    throat.stop(now + 1.46);
   }
   document.getElementById('cat-touch').addEventListener('click', purr);
   document.getElementById('pet').addEventListener('click', purr);
 
-  function updateButton() {
-    button.setAttribute('aria-pressed', enabled);
-    button.setAttribute('aria-label', enabled ? '暂停林间夜曲' : '播放林间夜曲');
-    button.querySelector('use').setAttribute('href', enabled ? '#pause' : '#play');
+  function updateButton(playing) {
+    button.setAttribute('aria-pressed', playing);
+    button.setAttribute('aria-label', playing ? '暂停林间夜曲' : '播放林间夜曲');
+    button.querySelector('use').setAttribute('href', playing ? '#pause' : '#play');
+  }
+
+  // An offline preview carries the exact MP3 bytes. For a host that rejects
+  // media range requests, fall back to an ordinary, single file download.
+  async function loadTrack() {
+    let bytes;
+    if (embedded) {
+      const binary = atob(embedded.textContent.trim());
+      const data = new Uint8Array(binary.length);
+      for (let i = 0; i < data.length; i++) data[i] = binary.charCodeAt(i);
+      bytes = data.buffer;
+    } else {
+      const response = await fetch(trackUrl);
+      if (!response.ok) throw new Error('Audio HTTP ' + response.status);
+      bytes = await response.arrayBuffer();
+    }
+    return context.decodeAudioData(bytes);
+  }
+
+  async function playBuffer(id) {
+    if (!context) context = new AudioContext();
+    // Resume inside the click, before decoding, so the gesture is still active.
+    const resumed = context.resume();
+    if (!decoding) {
+      decoding = loadTrack().catch(error => {
+        decoding = null;
+        throw error;
+      });
+    }
+    const [, buffer] = await Promise.all([resumed, decoding]);
+    if (id !== playbackId || loop) return;
+    const gain = context.createGain();
+    gain.gain.value = .7;
+    gain.connect(context.destination);
+    loop = context.createBufferSource();
+    loop.buffer = buffer;
+    loop.loop = true;
+    loop.connect(gain);
+    loop.start();
+  }
+
+  function playbackFailed(error) {
+    console.warn('Nocturne playback', error.name, music.error?.code);
+    requested = false;
+    syncPlayback();
+    if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+      speak('当前窗口限制了声音播放，请在浏览器中打开并允许播放。');
+    } else if (error.name === 'EncodingError' || error.name === 'NotSupportedError') {
+      speak('当前浏览器无法解码这首曲子，请换个浏览器再试。');
+    } else {
+      speak('没能读取《林间夜曲》，请稍后再试。');
+    }
   }
 
   async function syncPlayback() {
-    clearTimeout(pauseTimer);
-    clearTimeout(callTimer);
-    updateButton();
-    const playing = enabled && !document.hidden;
+    // A later pause or tab change supersedes any pending play() promise.
+    const id = ++playbackId;
+    if (!requested || document.hidden) {
+      music.pause();
+      activePurr?.stop();
+      if (useBuffer) context?.suspend();
+      updateButton(false);
+      return;
+    }
     try {
-      if (playing) {
-        if (!context) createForest();
-        await context.resume();
-        if (!enabled || document.hidden) return;
-        clearTimeout(callTimer);
-        callTimer = setTimeout(nightCall, 2400);
+      if (!useBuffer) {
+        if (!music.src || music.error) {
+          music.src = embedded ? 'data:audio/mpeg;base64,' + embedded.textContent.trim() : trackUrl;
+        }
+        await music.play();
+      } else {
+        await playBuffer(id);
       }
-      volume.gain.cancelScheduledValues(context.currentTime);
-      volume.gain.setTargetAtTime(playing ? .58 : 0, context.currentTime, playing ? .42 : .05);
-      if (!playing) {
-        if (document.hidden) await context.suspend();
-        else pauseTimer = setTimeout(() => context.suspend(), 280);
+      if (id === playbackId) updateButton(true);
+    } catch (error) {
+      if (id !== playbackId) return;
+      if (!useBuffer && AudioContext && (music.error || error.name === 'NotSupportedError')) {
+        useBuffer = true;
+        return syncPlayback();
       }
-    } catch {
-      enabled = false;
-      updateButton();
-      speak('暂时听不到林间夜曲，请检查浏览器的声音权限。');
+      playbackFailed(error);
     }
   }
 
   button.addEventListener('click', () => {
-    enabled = !enabled;
+    requested = !requested;
     syncPlayback();
   });
-  document.addEventListener('visibilitychange', () => {
-    if (context) syncPlayback();
+  music.addEventListener('pause', () => {
+    if (useBuffer || music.error || !music.paused || document.hidden || !requested) return;
+    requested = false;
+    syncPlayback();
   });
+  music.addEventListener('error', () => {
+    // Errors during startup are handled by the play() promise.
+    if (useBuffer || !requested || button.getAttribute('aria-pressed') !== 'true') return;
+    if (!AudioContext) return playbackFailed(music.error);
+    useBuffer = true;
+    syncPlayback();
+  });
+  document.addEventListener('visibilitychange', syncPlayback);
 })();
