@@ -1,50 +1,163 @@
 <!doctype html>
-<html lang="zh-CN" data-era="legion">
+<html lang="zh-CN" data-era="moon">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#081219">
-  <meta name="description" content="潜藏野性。魔兽世界野性德鲁伊主题页面。">
-  <title>Feral Druid · 潜藏野性</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#041015">
+  <meta name="description" content="潜藏野性。来月光下摸摸猫德，切换猎豹形态，翻翻艾泽拉斯的林间手记。">
+  <meta property="og:title" content="野性德鲁伊 · Feral Druid">
+  <meta property="og:description" content="一只游荡在艾泽拉斯的猫德，在月光下等你。">
+  <meta property="og:image" content="https://feraldruid.com/img/moonlight/moon-rest.webp">
+  <meta property="og:url" content="https://feraldruid.com/">
+  <title>野性德鲁伊 · Feral Druid</title>
   <link rel="icon" href="img/feral-mark.svg" type="image/svg+xml">
-  <link rel="preload" href="img/moonlight/legion-v2.webp" as="image">
+  <link rel="preload" href="img/moonlight/moon-rest.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="img/moonlight/calligraphy.webp" as="image">
   <link rel="preload" href="img/icons/spell_nature_invisibilty.jpg" as="image">
   <link rel="stylesheet" href="css/moonlight.css">
-  <script src="js/moonlight.js" defer></script>
+  <script defer src="js/moonlight.js"></script>
+  <script defer src="js/ambience.js"></script>
 </head>
 <body>
-  <div class="landscape" aria-hidden="true">
-    <div class="scene forest"></div>
-    <div class="scene cat-scene legion"></div>
-    <div class="scene cat-scene classic"></div>
-    <div class="scene-shade"></div>
-    <div class="motes" id="motes"></div>
-  </div>
-  <div class="page">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <filter id="ink" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="strokes"/>
+      <feFlood flood-color="#fff9e9"/>
+      <feComposite in2="strokes" operator="in"/>
+    </filter>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6m0 6h-6v6M3 15h6v6"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M9 18h13"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="paw" viewBox="0 0 24 24">
+      <ellipse cx="8.6" cy="5.4" rx="2" ry="3" transform="rotate(-12 8.6 5.4)"/>
+      <ellipse cx="15.4" cy="5.4" rx="2" ry="3" transform="rotate(12 15.4 5.4)"/>
+      <ellipse cx="3.7" cy="11.1" rx="1.8" ry="2.7" transform="rotate(-26 3.7 11.1)"/>
+      <ellipse cx="20.3" cy="11.1" rx="1.8" ry="2.7" transform="rotate(26 20.3 11.1)"/>
+      <path d="M5 18c0-2 1.7-3 3-4.7 1.4-1.8 1.9-2.4 4-2.4s2.6.6 4 2.4c1.3 1.7 3 2.7 3 4.7 0 1.9-1.2 3-3 3-1.5 0-2.8-1-4-1s-2.5 1-4 1c-1.8 0-3-1.1-3-3Z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 3.5 21 12 6.5 20.5Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></symbol>
+  </svg>
+
+  <div class="page" id="home">
+    <div class="landscape" aria-hidden="true">
+      <div class="stage" id="stage">
+        <div class="scene active" data-form="moon"></div>
+      </div>
+    </div>
+    <div class="shade"></div>
+    <div class="motes" id="motes" aria-hidden="true"></div>
+
     <header class="header">
-      <a class="brand" href="./" aria-label="Feral Druid 首页"><span class="brand-mark"><svg viewBox="0 0 30 26" fill="currentColor" aria-hidden="true"><path d="M9 3 4 19 8 15 12 2ZM16 2 10 23 15 17 19 1ZM23 4 18 21 22 16 26 3Z"/></svg></span><span>FERAL<span class="brand-light">DRUID</span></span></a>
+      <a class="brand" href="#home" aria-label="Feral Druid 首页">
+        <img src="img/feral-mark.svg" width="56" height="56" alt="">
+        Feral Druid
+      </a>
+      <nav id="navigation" aria-label="主导航">
+        <a href="#home" aria-current="page">首页</a>
+        <button data-open="forms" aria-haspopup="dialog">形态图鉴</button>
+        <button data-open="journal" aria-haspopup="dialog">林间手记</button>
+      </nav>
+      <div class="utilities">
+        <button id="sound" aria-pressed="false" aria-label="播放林间夜曲" title="林间夜曲">
+          <span class="wave" aria-hidden="true"></span>
+          <span class="track">林间夜曲</span>
+          <span class="sound-control"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span>
+        </button>
+        <button id="fullscreen" class="icon-button" aria-label="全屏" title="全屏" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#expand"/></svg>
+        </button>
+        <button id="menu" class="icon-button" aria-controls="navigation" aria-expanded="false" aria-label="打开导航">
+          <svg class="icon" aria-hidden="true"><use href="#bars"/></svg>
+        </button>
+      </div>
     </header>
 
-    <main class="main">
+    <main>
+      <div class="cat-interaction">
+        <button class="cat-touch" id="cat-touch" aria-label="轻轻摸摸猫德"></button>
+        <span class="sleep-mark" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+        <p class="cat-speech" id="cat-speech" role="status"></p>
+      </div>
       <section class="intro" aria-labelledby="headline">
-        <h1 id="headline">潜藏<span>野性</span></h1>
+        <div class="epithet" aria-hidden="true"><i></i>Feral Druid<i></i></div>
+        <h1 id="headline"><img src="img/moonlight/calligraphy.webp" width="2172" height="724" alt="野性德鲁伊"></h1>
+        <p class="tagline">一只潜行在艾泽拉斯月色里的猫德。</p>
         <div class="actions">
-          <button class="game-button prowl-button" id="prowl" aria-label="潜行" aria-pressed="false"><img id="prowl-icon" class="prowl-icon" src="img/icons/ability_druid_prowl.jpg" width="56" height="56" alt=""><span class="button-tooltip" id="prowl-tooltip" aria-hidden="true">潜行</span></button>
+          <button class="action" id="prowl" aria-pressed="false">
+            <span class="skill-slot" aria-hidden="true">
+              <img id="prowl-icon" src="img/icons/ability_druid_prowl.jpg" width="56" height="56" alt="">
+            </span>
+            <span id="prowl-label">进入潜行</span>
+            <span class="skill-tip" aria-hidden="true">潜行</span>
+          </button>
+          <button class="action" id="pet">
+            <svg class="icon" aria-hidden="true"><use href="#paw"/></svg>
+            <span>摸摸猫德</span>
+          </button>
         </div>
       </section>
-
-      <div class="cat-interaction">
-        <span class="sleep-mark" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
-        <p class="cat-speech" id="cat-speech" role="status" aria-live="polite"></p>
-        <button class="cat-touch" id="cat-touch" aria-label="轻轻摸摸猫德，唤醒挂机中的猫"></button>
-      </div>
     </main>
 
-    <div class="era-switch" role="group" aria-label="选择猫德外观">
-      <button class="game-button era-button" data-era="legion" aria-label="军团再临" aria-pressed="true"><span class="form-portrait portrait-legion" aria-hidden="true"></span><span class="button-tooltip" aria-hidden="true">军团再临</span></button>
-      <button class="game-button era-button" data-era="classic" aria-label="经典旧世" aria-pressed="false"><span class="form-portrait portrait-classic" aria-hidden="true"></span><span class="button-tooltip" aria-hidden="true">经典旧世</span></button>
-    </div>
-    <footer class="footer"><span>© <span id="year">2026</span> FERALDRUID </span></footer>
+    <footer class="dock">
+      <div class="forms">
+        <div class="portraits" role="group" aria-label="切换猫德形态"></div>
+        <button class="form-readout" data-open="forms" aria-haspopup="dialog">
+          <span>当前形态</span>
+          <strong aria-live="polite" id="form-name">月影猎手</strong>
+          <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+      </div>
+    </footer>
   </div>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="sheet">
+      <button class="icon-button close" aria-label="关闭" autofocus><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+      <header class="sheet-heading">
+        <img src="img/feral-mark.svg" width="48" height="48" alt="">
+        <h2 id="panel-title"></h2>
+      </header>
+      <section id="forms" hidden>
+        <div class="illustration" aria-hidden="true"></div>
+        <div class="portraits" role="group" aria-label="浏览形态"></div>
+        <div class="form-info" aria-live="polite">
+          <h3></h3>
+          <p></p>
+        </div>
+        <button class="action primary" id="choose">切换形态</button>
+      </section>
+      <section id="journal" hidden>
+        <article>
+          <div class="illustration" data-form="classic"></div>
+          <h3>第一次潜行</h3>
+          <p>在泰达希尔学会潜行的那晚，我蹲在朋友身后，打算等他回头吓他一跳。</p>
+          <p>他没回头，往地上放了一团篝火，坐下钓鱼。我在旁边趴了半个小时。临走时，他在小队里打了两个字。</p>
+          <p>「走啦。」</p>
+        </article>
+        <article hidden>
+          <div class="illustration" data-form="legion"></div>
+          <h3>发光的烦恼</h3>
+          <p>换上这身发光的毛以后，我特地跑去瓦尔莎拉，挑了块最暗的石头趴下，看看自己到底有多亮。</p>
+          <p>没多久，路过的队友就在我旁边集合了。</p>
+          <p>他们说远远看过去，像个集合石。</p>
+        </article>
+        <article hidden>
+          <div class="illustration" data-form="moon"></div>
+          <h3>把炉石绑在月光下</h3>
+          <p>有时候上线，什么任务也不接，变成猫，随便找条小路一直跑。跑到看得见月亮的地方，就停下来听一会儿风。</p>
+          <p>在林子里多待了几晚，连回城的炉石都快落灰了。</p>
+          <p>你来的时候，我多半正在挂机。摸一下就醒。</p>
+        </article>
+        <div class="journal-nav">
+          <button id="prev" aria-label="上一篇"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+          <span id="pages" aria-live="polite" aria-atomic="true"></span>
+          <button id="next" aria-label="下一篇"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+      </section>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -1,5 +1,7 @@
 # 游戏技能图标
 
+五种形态共用以下两张原版技能图标。形态切换时保留潜行状态。
+
 ## 潜行 / Prowl
 
 - 文件：`ability_druid_prowl.jpg`（56 × 56，原图下载，未修改）
@@ -9,7 +11,7 @@
 - 图标资料：https://www.wowhead.com/icon=514640/ability-druid-prowl
 - 下载地址：https://wow.zamimg.com/images/wow/icons/large/ability_druid_prowl.jpg
 - 来源：魔兽世界游戏素材，版权归 Blizzard Entertainment；文件由 Wowhead CDN 提供。
-- 用途：未潜行状态，两种外观共用此图标。
+- 用途：未潜行状态下显示。
 
 ## 潜行激活状态
 

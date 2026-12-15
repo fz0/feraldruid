@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#081219"/><path transform="translate(1 3)" d="M9 3 4 19 8 15 12 2ZM16 2 10 23 15 17 19 1ZM23 4 18 21 22 16 26 3Z" fill="#c7b58a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" fill="#e7c689">
+  <defs>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff1bb"/><stop offset=".5" stop-color="#edce92"/><stop offset="1" stop-color="#b78243"/>
+    </linearGradient>
+    <path id="bough" d="M33 57C21 55 14 48 12 39 7 37 3 31 2 25c3 4 5 6 9 7C8 22 10 12 14 5c-1 7-1 12 0 16 5-3 6-8 7-13 2 10-1 15-6 18l2 6c0-6 5-9 11-12-6 6-9 11-8 18 1 7 6 13 13 19ZM8 40c4 2 8 6 10 11-4-1-8-5-10-11Zm5 12c8 0 16 4 20 10-8-1-15-5-20-10Z"/>
+  </defs>
+  <g fill="url(#gold)">
+    <use href="#bough"/><use href="#bough" transform="translate(72 0) scale(-1 1)"/>
+    <path d="M36 3c0 9 4 13 10 14-6 1-9 5-10 10-1-5-4-9-10-10 6-1 9-5 10-14ZM36 54l3.3 8L36 70l-3.3-8Z"/>
+    <path d="m30 29 4-2-7 16-4 3Zm8-1 5-4-9 23-5 5Zm7 1 4-2-6 16-5 4Z"/>
+  </g>
+</svg>
